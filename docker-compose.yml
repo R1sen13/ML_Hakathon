@@ -18,8 +18,8 @@ services:
 
   frontend:
     build:
-      context: ./dashboard-web
-      dockerfile: Dockerfile
+      context: .
+      dockerfile: dashboard-web/Dockerfile
     working_dir: /workspace/dashboard-web
     command: npm run dev -- --host 0.0.0.0
     ports:
@@ -28,6 +28,8 @@ services:
       VITE_API_URL: http://localhost:8000
     volumes:
       - ./dashboard-web:/workspace/dashboard-web
+      - ./ml_model/delivery/chart_data.json:/workspace/ml_model/delivery/chart_data.json:ro
+      - ./ml_model/shared/offer_rules.json:/workspace/ml_model/shared/offer_rules.json:ro
       - frontend_node_modules:/workspace/dashboard-web/node_modules
     depends_on:
       - backend
