@@ -8,7 +8,7 @@ import { budget, segment_stats } from '../../../ml_model/delivery/chart_data.jso
 type FilterName = 'segment' | 'category' | 'rate' | 'period'
 
 const staticFilters: Array<{ name: FilterName; label: string; options: string[] }> = [
-  { name: 'segment', label: 'Сегмент', options: ['Все', ...segment_stats.map(row => `Сегмент ${row.segment_id}`)] },
+  { name: 'segment', label: 'Сегмент', options: ['Все', 'Массовый', 'Affluent', 'Premium'] },
   { name: 'category', label: 'Категория', options: ['Все'] },
   { name: 'rate', label: 'Ставка', options: ['Все', '1%', '2%', '3%', '5%', '7%', '10%'] },
   { name: 'period', label: 'Период', options: ['Янв—Сен 2025', 'Янв—Июн 2025'] },
@@ -177,10 +177,10 @@ export function OverviewPage() {
 
   return (
     <div className="dashboard-shell">
-      <div className="overview-page">
+      <main className="overview-page">
         <header className="overview-header">
           <div className="title-block">
-            <h1>Кэшбэк по сегментам</h1>
+            <h1>Обзор данных</h1>
           </div>
         </header>
 
@@ -211,8 +211,7 @@ export function OverviewPage() {
             ))}
           </div>
         </section>
-        <DeliveryCharts segment={values.segment} rate={values.rate} category={values.category} />
-      </div>
+      </main>
       {isCategoryModalOpen && <CategoryModal value={values.category} categories={categories} onChange={(value) => updateFilter('category', value)} onClose={() => setIsCategoryModalOpen(false)} />}
     </div>
   )

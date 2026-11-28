@@ -22,6 +22,34 @@ def list_categories() -> dict:
         raise HTTPException(503, "Подготовленные ML-данные не найдены") from error
 
 
+@router.get("/segments")
+def list_segments() -> dict:
+    try:
+        return {"items": ml_service.segments()}
+    except FileNotFoundError as error:
+        raise HTTPException(status_code=503, detail="Артефакты сегментации не найдены") from error
+
+
+@router.get("/recommendations")
+def list_recommendations() -> dict:
+    try:
+        return {"items": ml_service.recommendations()}
+    except FileNotFoundError as error:
+        raise HTTPException(status_code=503, detail="Артефакты рекомендаций не найдены") from error
+
+
+@router.get("/effects")
+def list_effects(
+    segment_id: int | None = None,
+    category_id: int | None = None,
+    rate_pct: int | None = None,
+) -> dict:
+    try:
+        return {"items": ml_service.effects(segment_id, category_id, rate_pct)}
+    except FileNotFoundError as error:
+        raise HTTPException(status_code=503, detail="Артефакты эффектов не найдены") from error
+
+
 @router.get("/charts/{chart_id}")
 def get_chart(chart_id: str) -> dict:
     try:

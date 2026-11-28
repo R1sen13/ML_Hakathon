@@ -9,7 +9,10 @@ if str(REPO_ROOT) not in sys.path:
 from ml_model.backend_api.methods import (
     get_categories,
     get_chart_data,
+    get_effects,
     get_overview_metrics,
+    get_recommendations,
+    get_segments,
     get_users,
     predict_cashback,
 )
@@ -21,6 +24,18 @@ def categories() -> list[dict]:
 
 def overview_metrics() -> dict:
     return get_overview_metrics()
+
+
+def segments() -> list[dict]:
+    return get_segments()
+
+
+def recommendations() -> list[dict]:
+    return get_recommendations()
+
+
+def effects(segment_id: int | None, category_id: int | None, rate_pct: int | None) -> list[dict]:
+    return get_effects(segment_id=segment_id, category_id=category_id, rate_pct=rate_pct)
 
 
 def chart(chart_id: str) -> dict:

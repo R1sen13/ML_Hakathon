@@ -17,6 +17,7 @@ import pandas as pd
 REPO_ROOT = Path(__file__).resolve().parents[2]
 SHARED_DIR = REPO_ROOT / "ml_model" / "shared"
 PROCESSED_DIR = REPO_ROOT / "data" / "processed"
+DELIVERY_DIR = REPO_ROOT / "ml_model" / "delivery"
 HISTORY_YEAR = 2024
 MONTH_PATTERN = re.compile(r"[0-9]{4}-(0[1-9]|1[0-2])")
 
@@ -73,17 +74,56 @@ def get_overview_metrics() -> dict:
 
     eligible_count = int(categories["eligible"].eq(1).sum()) if "eligible" in categories else None
     budget_share = float(rules["budget_share_of_organic_spend"])
+    delivery_summary_path = DELIVERY_DIR / "budget_summary.json"
+    delivery_summary = {}
+    if delivery_summary_path.exists():
+        delivery_summary = json.loads(delivery_summary_path.read_text(encoding="utf-8"))
+
+    segment_stats_path = DELIVERY_DIR / "segment_stats.csv"
+    segments_total = None
+    if segment_stats_path.exists():
+        segments_total = int(len(pd.read_csv(segment_stats_path, sep=None, engine="python")))
 
     return {
         "clients_total": int(len(users)),
+        "segments_total": segments_total,
         "categories_total": int(len(categories)),
         "eligible_categories_total": eligible_count,
         "effects_scenarios_total": int(len(effects)),
         "budget_share_pct": budget_share * 100,
         "budget_limit_rub": preparation_report.get("checker_budget_rub"),
+        "budget_spent_rub": delivery_summary.get("budget_spent_rub"),
+        "budget_used_pct": delivery_summary.get("budget_used_pct"),
+        "estimated_profit_rub": delivery_summary.get("estimated_profit_rub_quarter"),
         "max_categories_per_client_month": int(rules["max_categories_per_client_month"]),
         "rate_grid_pct": rules["rate_grid_pct"],
     }
+
+
+def get_segments() -> list[dict]:
+    """Return published segment profiles for the dashboard."""
+    return pd.read_csv(DELIVERY_DIR / "segment_stats.csv", sep=None, engine="python").to_dict("records")
+
+
+def get_recommendations() -> list[dict]:
+    """Return the selected segment offers from the published delivery."""
+    return pd.read_csv(DELIVERY_DIR / "segment_offers.csv", sep=None, engine="python").to_dict("records")
+
+
+def get_effects(
+    segment_id: int | None = None,
+    category_id: int | None = None,
+    rate_pct: int | None = None,
+) -> list[dict]:
+    """Return published effect estimates with optional dashboard filters."""
+    effects = pd.read_csv(DELIVERY_DIR / "effects.csv", sep=None, engine="python")
+    if segment_id is not None:
+        effects = effects.loc[effects["segment_id"].eq(segment_id)]
+    if category_id is not None:
+        effects = effects.loc[effects["category_id"].eq(category_id)]
+    if rate_pct is not None:
+        effects = effects.loc[effects["rate_pct"].eq(rate_pct)]
+    return effects.to_dict("records")
 
 
 @cache

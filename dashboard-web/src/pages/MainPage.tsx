@@ -15,7 +15,6 @@ const navigation = [
   { label: 'Обзор', path: '/main' },
   { label: 'Сегменты', path: '/segments' },
   { label: 'Эффект акций', path: '/campaign-effect' },
-  { label: 'Модели', path: '/models' },
   { label: 'Рекомендации', path: '/recommendations' },
 ]
 
