@@ -1,0 +1,17 @@
+[
+  {
+    "x":"sleeping",
+    "y_users":17,
+    "y_mean_spend":0.0
+  },
+  {
+    "x":"stable",
+    "y_users":1138,
+    "y_mean_spend":40948.0384080258
+  },
+  {
+    "x":"volatile",
+    "y_users":380,
+    "y_mean_spend":28960.5412280702
+  }
+]
