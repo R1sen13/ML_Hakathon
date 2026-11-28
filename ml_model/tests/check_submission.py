@@ -51,3 +51,7 @@ if cost > budget * (1 + 1e-9):
     print("ОШИБКА: бюджет превышен")
     sys.exit(1)
 print("формат и бюджет в порядке")
+
+if __name__ == "__main__":
+    checker = Path(__file__).resolve().parents[1] / "shared" / "tests" / "check_submission.py"
+    run_path(str(checker), run_name="__main__")
