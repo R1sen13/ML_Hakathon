@@ -1,0 +1,36 @@
+services:
+  backend:
+    build:
+      context: .
+      dockerfile: dashboard-back/Dockerfile
+    working_dir: /workspace/dashboard-back
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+    ports:
+      - "8000:8000"
+    environment:
+      APP_NAME: ML Dashboard API
+      DEBUG: "true"
+      CORS_ORIGINS: '["http://localhost:5173"]'
+    volumes:
+      - ./dashboard-back:/workspace/dashboard-back
+      - ./ml_model:/workspace/ml_model
+      - ./data:/workspace/data
+
+  frontend:
+    build:
+      context: ./dashboard-web
+      dockerfile: Dockerfile
+    working_dir: /workspace/dashboard-web
+    command: npm run dev -- --host 0.0.0.0
+    ports:
+      - "5173:5173"
+    environment:
+      VITE_API_URL: http://localhost:8000
+    volumes:
+      - ./dashboard-web:/workspace/dashboard-web
+      - frontend_node_modules:/workspace/dashboard-web/node_modules
+    depends_on:
+      - backend
+
+volumes:
+  frontend_node_modules:
