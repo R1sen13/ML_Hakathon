@@ -6,6 +6,14 @@ from app.services import ml_service
 router = APIRouter(prefix="/api")
 
 
+@router.get("/metrics/overview")
+def overview_metrics() -> dict:
+    try:
+        return ml_service.overview_metrics()
+    except FileNotFoundError as error:
+        raise HTTPException(status_code=503, detail="Исходные ML-данные не найдены") from error
+
+
 @router.get("/categories")
 def list_categories() -> dict:
     try:

@@ -6,11 +6,21 @@ REPO_ROOT = Path(__file__).resolve().parents[3]
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
-from ml_model.backend_api.methods import get_categories, get_chart_data, get_users, predict_cashback
+from ml_model.backend_api.methods import (
+    get_categories,
+    get_chart_data,
+    get_overview_metrics,
+    get_users,
+    predict_cashback,
+)
 
 
 def categories() -> list[dict]:
     return get_categories()
+
+
+def overview_metrics() -> dict:
+    return get_overview_metrics()
 
 
 def chart(chart_id: str) -> dict:
