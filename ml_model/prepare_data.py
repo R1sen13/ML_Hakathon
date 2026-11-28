@@ -121,7 +121,7 @@ def build_features(users, categories, agg):
     return users.join(totals).join(shares).reset_index().sort_values("user_id")
 
 
-def build_cells(users, categories, agg, offers):
+def build_cells(users, categories, agg, offers, segments=None):
     months = pd.period_range(CAMPAIGN_START, END - pd.Timedelta(days=1), freq="M").astype(str)
     cells = pd.MultiIndex.from_product(
         [users["user_id"].sort_values(), months, categories.index.sort_values()],
@@ -142,10 +142,36 @@ def build_cells(users, categories, agg, offers):
     cells = cells.merge(offers, on=MONTHLY_KEYS, how="left", validate="one_to_one")
     cells[["spend", "s0"]] = cells[["spend", "s0"]].fillna(0)
     cells["rate_pct"] = cells["rate_pct"].fillna(0).astype("int64")
-    return cells[["user_id", "category_id", "month", "spend", "s0", "rate_pct"]]
+    cells["delta"] = cells["spend"] - cells["s0"]
+    columns = ["user_id", "category_id", "month", "spend", "s0", "rate_pct", "delta"]
+    if segments is not None:
+        cells = cells.merge(segments, on="user_id", how="left", validate="many_to_one")
+        columns.append("segment_id")
+    return cells[columns]
 
 
-def prepare_data(raw_dir, output_dir, chunksize):
+def load_segments(path, user_ids):
+    """Read the team's shared user-to-segment mapping and check client coverage."""
+    segments = pd.read_csv(
+        path, sep=";", usecols=["user_id", "segment_id"], dtype={"user_id": "Int64"}
+    )
+    if segments["user_id"].isna().any() or segments["user_id"].duplicated().any():
+        raise ValueError("segments.csv must contain one row per user_id")
+    if segments["segment_id"].astype("string").fillna("").str.strip().eq("").any():
+        raise ValueError("segments.csv has clients without a segment_id")
+    expected = pd.Index(user_ids)
+    actual = pd.Index(segments["user_id"])
+    missing = expected.difference(actual)
+    unknown = actual.difference(expected)
+    if len(missing) or len(unknown):
+        raise ValueError(
+            f"segments.csv differs from users.csv: {len(missing)} missing, "
+            f"{len(unknown)} unknown user_id values"
+        )
+    return segments
+
+
+def prepare_data(raw_dir, output_dir, chunksize, segments_path=None):
     users = pd.read_csv(raw_dir / "users.csv", sep=";", dtype={"gender": "string", "home_city": "string"})
     categories = pd.read_csv(raw_dir / "categories.csv", sep=";").set_index("category_id")
     offers = pd.read_csv(
@@ -156,6 +182,7 @@ def prepare_data(raw_dir, output_dir, chunksize):
     eligible = categories.index[categories["eligible"].eq(1)]
     if users["user_id"].isna().any() or users["user_id"].duplicated().any():
         raise ValueError("users.csv must contain one row per user_id")
+    segments = None if segments_path is None else load_segments(segments_path, users["user_id"])
 
     output_dir.mkdir(parents=True, exist_ok=True)
     counts = Counter(input_rows=0, kept_rows=0)
@@ -189,7 +216,7 @@ def prepare_data(raw_dir, output_dir, chunksize):
         agg = pd.concat(monthly_parts).groupby(level=MONTHLY_KEYS).sum()
         base = pd.concat(base_parts).groupby(level=BASE_KEYS).sum().div(12).rename("s0")
         features = build_features(users, categories, agg)
-        cells = build_cells(users, categories, agg, offers)
+        cells = build_cells(users, categories, agg, offers, segments)
 
         clean_base = agg.reset_index()
         clean_base = clean_base.loc[
@@ -201,6 +228,7 @@ def prepare_data(raw_dir, output_dir, chunksize):
             "baseline_rows": len(base),
             "feature_rows": len(features),
             "campaign_cells": len(cells),
+            "cells_include_segment_id": segments is not None,
             "users_without_2024_history": int((~features["has_history_2024"]).sum()),
             "checker_sum_s0": float(base.sum()),
             "clean_sum_s0": float(clean_base),
@@ -228,10 +256,14 @@ def main():
     parser.add_argument("--raw-dir", type=Path, required=True)
     parser.add_argument("--output-dir", type=Path, required=True)
     parser.add_argument("--chunksize", type=int, default=200_000)
+    parser.add_argument(
+        "--segments", type=Path,
+        help="shared user_id;segment_id CSV used to add segment_id to cells.pkl",
+    )
     args = parser.parse_args()
     if args.chunksize <= 0:
         parser.error("--chunksize must be positive")
-    report = prepare_data(args.raw_dir, args.output_dir, args.chunksize)
+    report = prepare_data(args.raw_dir, args.output_dir, args.chunksize, args.segments)
     print(json.dumps(report, indent=2))
 
 
