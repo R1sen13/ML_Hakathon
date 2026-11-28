@@ -1,12 +1,49 @@
 /.idea/
-/.venv/
+.venv/
 __pycache__/
 *.py[cod]
 .ipynb_checkpoints/
 /.env
 
 /data/
-/artifacts/
+artifacts/
 *.parquet
+*.pkl
+*.pickle
 *.zip
+*.db
+*.db-*
+*.sqlite
+*.sqlite-*
+*.sqlite3
+*.sqlite3-*
+*.duckdb
+*.duckdb.wal
 /submission.csv
+
+# Environment and secrets
+.env
+.env.*
+!.env.example
+
+# Python
+*.egg-info/
+venv/
+.pytest_cache/
+.mypy_cache/
+
+# Local database and runtime files
+dashboard-back/data/
+
+# Node
+node_modules/
+dashboard-web/dist/
+dashboard-web/.vite/
+npm-debug.log*
+
+# IDE and OS
+.idea/
+.vscode/
+*.iml
+.DS_Store
+Thumbs.db
