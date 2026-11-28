@@ -1,0 +1,10 @@
+{
+  "n_selected": 3,
+  "budget_limit": 383128.15308749996,
+  "budget_used": 20299.37665,
+  "predicted_profit": 2378.9736612579095,
+  "categories_per_segment": {
+    "0": 2,
+    "2": 1
+  }
+}
