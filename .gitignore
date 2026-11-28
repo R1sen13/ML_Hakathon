@@ -1,21 +1,28 @@
+/.idea/
+/.venv/
+__pycache__/
+*.py[cod]
+.ipynb_checkpoints/
+/.env
+
+/data/
+/artifacts/
+*.parquet
+*.zip
+/submission.csv
+
 # Environment and secrets
 .env
 .env.*
 !.env.example
 
 # Python
-__pycache__/
-*.py[cod]
 *.egg-info/
-.venv/
 venv/
 .pytest_cache/
 .mypy_cache/
 
 # Local database and runtime files
-*.db
-*.sqlite
-*.sqlite3
 dashboard-back/data/
 
 # Node
