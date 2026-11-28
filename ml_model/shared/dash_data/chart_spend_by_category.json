@@ -2,49 +2,49 @@
   {
     "category_id":3,
     "y_spend":79951119.9699999988,
-    "y_count":166943,
+    "y_count":166937,
     "x":"Универмаги и дискаунтеры",
     "eligible":1
   },
   {
     "category_id":24,
     "y_spend":77036716.0600000024,
-    "y_count":102642,
+    "y_count":101346,
     "x":"Не участвует в кэшбеке",
     "eligible":0
   },
   {
     "category_id":22,
     "y_spend":75061003.25,
-    "y_count":34424,
+    "y_count":24815,
     "x":"Путешествия",
     "eligible":1
   },
   {
     "category_id":4,
     "y_spend":53080499.5799999982,
-    "y_count":175024,
+    "y_count":139809,
     "x":"АЗС",
     "eligible":1
   },
   {
     "category_id":1,
     "y_spend":43332684.3299999982,
-    "y_count":198389,
+    "y_count":198386,
     "x":"Супермаркеты",
     "eligible":1
   },
   {
     "category_id":2,
     "y_spend":38508008.8999999985,
-    "y_count":178769,
+    "y_count":143529,
     "x":"Магазины у дома",
     "eligible":1
   },
   {
     "category_id":7,
     "y_spend":36275129.4900000021,
-    "y_count":96264,
+    "y_count":96262,
     "x":"Аптеки",
     "eligible":1
   },
@@ -58,7 +58,7 @@
   {
     "category_id":5,
     "y_spend":33200594.2399999984,
-    "y_count":152231,
+    "y_count":152228,
     "x":"Рестораны и бары",
     "eligible":1
   },

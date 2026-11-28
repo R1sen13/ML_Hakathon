@@ -1,0 +1,17 @@
+{
+  "quarter_months": 3,
+  "budget_limit_rub": 383128.15308749996,
+  "budget_spent_rub": 20299.37665,
+  "budget_remaining_rub": 362828.77643749997,
+  "budget_used_pct": 5.298325504511793,
+  "estimated_uplift_rub_quarter": 715951.8534210081,
+  "expected_cashback_rub_quarter": 27458.89518421008,
+  "estimated_profit_rub_quarter": 2378.9736612579095,
+  "checker_sum_s0": 51083753.745,
+  "clean_sum_s0": 50038141.7525,
+  "checker_minus_clean_sum_s0": 1045611.9924999997,
+  "clients": 1535,
+  "clients_with_offers": 1323,
+  "selected_segment_offers": 3,
+  "submission_rows": 1709
+}
