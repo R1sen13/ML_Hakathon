@@ -1,0 +1,32 @@
+# Environment and secrets
+.env
+.env.*
+!.env.example
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+
+# Local database and runtime files
+*.db
+*.sqlite
+*.sqlite3
+dashboard-back/data/
+
+# Node
+node_modules/
+dashboard-web/dist/
+dashboard-web/.vite/
+npm-debug.log*
+
+# IDE and OS
+.idea/
+.vscode/
+*.iml
+.DS_Store
+Thumbs.db
