@@ -1,23 +1,27 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { getCategories, getClients, getOverviewMetrics, type Category, type OverviewMetrics } from '../api/dashboard'
 
+import { DeliveryCharts } from './DeliveryCharts'
+import rules from '../../../ml_model/shared/offer_rules.json'
+import { budget, segment_stats } from '../../../ml_model/delivery/chart_data.json'
+
 type FilterName = 'segment' | 'category' | 'rate' | 'period'
 
 const staticFilters: Array<{ name: FilterName; label: string; options: string[] }> = [
-  { name: 'segment', label: 'Сегмент', options: ['Все', 'Массовый', 'Affluent', 'Premium'] },
+  { name: 'segment', label: 'Сегмент', options: ['Все', ...segment_stats.map(row => `Сегмент ${row.segment_id}`)] },
   { name: 'category', label: 'Категория', options: ['Все'] },
   { name: 'rate', label: 'Ставка', options: ['Все', '1%', '2%', '3%', '5%', '7%', '10%'] },
   { name: 'period', label: 'Период', options: ['Янв—Сен 2025', 'Янв—Июн 2025'] },
 ]
 
 const fallbackMetrics: OverviewMetrics = {
-  clients_total: 0,
+  clients_total: budget.clients,
   categories_total: 0,
   eligible_categories_total: null,
   effects_scenarios_total: 0,
-  budget_share_pct: 0,
+  budget_share_pct: rules.budget_share_of_organic_spend * 100,
   budget_limit_rub: null,
-  max_categories_per_client_month: 0,
+  max_categories_per_client_month: rules.max_categories_per_client_month,
   rate_grid_pct: [],
 }
 
@@ -120,7 +124,7 @@ export function OverviewPage() {
         setCategories(categoriesResponse.items.filter((category) => category.cashback_eligible))
       })
       .catch(() => {
-        if (isMounted) setError('Не удалось загрузить данные обзора. Проверьте, запущен ли backend.')
+        if (isMounted) setError('Справочник категорий недоступен. Показаны данные итоговой выгрузки.')
       })
       .finally(() => {
         if (isMounted) setIsLoading(false)
@@ -133,7 +137,7 @@ export function OverviewPage() {
     const selectedCategory = categories.find((category) => category.name === values.category)
     const isDefaultFilter = values.category === 'Все' && values.period === 'Янв—Сен 2025'
 
-    if (isDefaultFilter || !selectedCategory) {
+    if (isDefaultFilter || (values.category !== 'Все' && !selectedCategory)) {
       setFilteredClientTotal(null)
       return
     }
@@ -143,7 +147,7 @@ export function OverviewPage() {
       ? ['2025-01', '2025-06']
       : ['2025-01', '2025-09']
 
-    getClients({ categoryIds: [selectedCategory.category_id], start, end })
+    getClients({ categoryIds: selectedCategory ? [selectedCategory.category_id] : undefined, start, end })
       .then((response) => { if (isMounted) setFilteredClientTotal(response.total) })
       .catch(() => { if (isMounted) setError('Фильтр клиентов временно недоступен: подготовленные агрегаты не найдены.') })
 
@@ -161,7 +165,7 @@ export function OverviewPage() {
   }), [categories, metrics.rate_grid_pct])
 
   const metricCards = [
-    { label: 'Клиенты', value: (filteredClientTotal ?? metrics.clients_total) ? (filteredClientTotal ?? metrics.clients_total).toLocaleString('ru-RU') : '—' },
+    { label: 'Клиенты', value: (filteredClientTotal ?? metrics.clients_total).toLocaleString('ru-RU') },
     { label: 'Категории', value: metrics.categories_total ? String(metrics.categories_total) : '—' },
     { label: 'Бюджет', value: metrics.budget_share_pct ? `${String(metrics.budget_share_pct).replace('.', ',')}% базы` : '—' },
     { label: 'На клиента', value: metrics.max_categories_per_client_month ? `до ${metrics.max_categories_per_client_month} категорий` : '—' },
@@ -173,10 +177,10 @@ export function OverviewPage() {
 
   return (
     <div className="dashboard-shell">
-      <main className="overview-page">
+      <div className="overview-page">
         <header className="overview-header">
           <div className="title-block">
-            <h1>Обзор данных</h1>
+            <h1>Кэшбэк по сегментам</h1>
           </div>
         </header>
 
@@ -192,7 +196,6 @@ export function OverviewPage() {
 
         <section className="filters-section" aria-label="Фильтры обзора">
           <div className="filters">
-            <span className="filters-title">Фильтры</span>
             {filterConfig.map((filter) => (
               <label className="filter" key={filter.name}>
                 <span>{filter.label}:</span>
@@ -208,7 +211,8 @@ export function OverviewPage() {
             ))}
           </div>
         </section>
-      </main>
+        <DeliveryCharts segment={values.segment} rate={values.rate} category={values.category} />
+      </div>
       {isCategoryModalOpen && <CategoryModal value={values.category} categories={categories} onChange={(value) => updateFilter('category', value)} onClose={() => setIsCategoryModalOpen(false)} />}
     </div>
   )
