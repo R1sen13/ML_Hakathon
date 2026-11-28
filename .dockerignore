@@ -1,0 +1,10 @@
+.git
+.gitignore
+**/__pycache__
+**/*.pyc
+dashboard-web/node_modules
+dashboard-web/dist
+dashboard-back/.venv
+dashboard-back/data
+ml_model/.venv
+ml_model/.pytest_cache
