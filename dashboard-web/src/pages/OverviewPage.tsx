@@ -1,20 +1,25 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { getCategories, getClients, getOverviewMetrics, type Category, type OverviewMetrics } from '../api/dashboard'
 
 type FilterName = 'segment' | 'category' | 'rate' | 'period'
 
-const filters: Array<{ name: FilterName; label: string; options: string[] }> = [
+const staticFilters: Array<{ name: FilterName; label: string; options: string[] }> = [
   { name: 'segment', label: 'Сегмент', options: ['Все', 'Массовый', 'Affluent', 'Premium'] },
-  { name: 'category', label: 'Категория', options: ['Все', 'Электроника', 'Хобби', 'Красота'] },
-  { name: 'rate', label: 'Ставка', options: ['Все', '3%', '5%'] },
+  { name: 'category', label: 'Категория', options: ['Все'] },
+  { name: 'rate', label: 'Ставка', options: ['Все', '1%', '2%', '3%', '5%', '7%', '10%'] },
   { name: 'period', label: 'Период', options: ['Янв—Сен 2025', 'Янв—Июн 2025'] },
 ]
 
-const metrics = [
-  { label: 'Клиенты', value: '1 535' },
-  { label: 'Сегменты', value: '4' },
-  { label: 'Бюджет', value: '0,25% базы' },
-  { label: 'На сегмент', value: 'до 3 категорий' },
-]
+const fallbackMetrics: OverviewMetrics = {
+  clients_total: 0,
+  categories_total: 0,
+  eligible_categories_total: null,
+  effects_scenarios_total: 0,
+  budget_share_pct: 0,
+  budget_limit_rub: null,
+  max_categories_per_client_month: 0,
+  rate_grid_pct: [],
+}
 
 type FilterSelectProps = {
   value: string
@@ -59,10 +64,108 @@ function FilterSelect({ value, options, onChange }: FilterSelectProps) {
   )
 }
 
+type CategoryModalProps = {
+  value: string
+  categories: Category[]
+  onChange: (value: string) => void
+  onClose: () => void
+}
+
+function CategoryModal({ value, categories, onChange, onClose }: CategoryModalProps) {
+  return (
+    <div className="category-modal-backdrop" role="presentation" onMouseDown={onClose}>
+      <section className="category-modal" role="dialog" aria-modal="true" aria-labelledby="category-modal-title" onMouseDown={(event) => event.stopPropagation()}>
+        <div className="category-modal__header">
+          <div>
+            <p className="category-modal__eyebrow">Фильтр обзора</p>
+            <h2 id="category-modal-title">Выберите категорию</h2>
+          </div>
+          <button className="category-modal__close" type="button" onClick={onClose} aria-label="Закрыть окно">×</button>
+        </div>
+        <div className="category-modal__list" role="listbox" aria-label="Категории кэшбэка">
+          <button className={`category-modal__option ${value === 'Все' ? 'category-modal__option--selected' : ''}`} type="button" onClick={() => { onChange('Все'); onClose() }}>
+            <span>Все категории</span>
+            {value === 'Все' && <span className="category-modal__check">✓</span>}
+          </button>
+          {categories.map((category) => (
+            <button className={`category-modal__option ${value === category.name ? 'category-modal__option--selected' : ''}`} type="button" key={category.category_id} onClick={() => { onChange(category.name); onClose() }}>
+              <span>{category.name}</span>
+              {value === category.name && <span className="category-modal__check">✓</span>}
+            </button>
+          ))}
+        </div>
+      </section>
+    </div>
+  )
+}
+
 export function OverviewPage() {
+  const [metrics, setMetrics] = useState<OverviewMetrics>(fallbackMetrics)
+  const [categories, setCategories] = useState<Category[]>([])
+  const [filteredClientTotal, setFilteredClientTotal] = useState<number | null>(null)
+  const [isCategoryModalOpen, setIsCategoryModalOpen] = useState(false)
+  const [isLoading, setIsLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
   const [values, setValues] = useState<Record<FilterName, string>>({
     segment: 'Все', category: 'Все', rate: 'Все', period: 'Янв—Сен 2025',
   })
+
+  useEffect(() => {
+    let isMounted = true
+
+    Promise.all([getOverviewMetrics(), getCategories()])
+      .then(([overviewResponse, categoriesResponse]) => {
+        if (!isMounted) return
+        setMetrics(overviewResponse)
+        setCategories(categoriesResponse.items.filter((category) => category.cashback_eligible))
+      })
+      .catch(() => {
+        if (isMounted) setError('Не удалось загрузить данные обзора. Проверьте, запущен ли backend.')
+      })
+      .finally(() => {
+        if (isMounted) setIsLoading(false)
+      })
+
+    return () => { isMounted = false }
+  }, [])
+
+  useEffect(() => {
+    const selectedCategory = categories.find((category) => category.name === values.category)
+    const isDefaultFilter = values.category === 'Все' && values.period === 'Янв—Сен 2025'
+
+    if (isDefaultFilter || !selectedCategory) {
+      setFilteredClientTotal(null)
+      return
+    }
+
+    let isMounted = true
+    const [start, end] = values.period === 'Янв—Июн 2025'
+      ? ['2025-01', '2025-06']
+      : ['2025-01', '2025-09']
+
+    getClients({ categoryIds: [selectedCategory.category_id], start, end })
+      .then((response) => { if (isMounted) setFilteredClientTotal(response.total) })
+      .catch(() => { if (isMounted) setError('Фильтр клиентов временно недоступен: подготовленные агрегаты не найдены.') })
+
+    return () => { isMounted = false }
+  }, [categories, values.category, values.period])
+
+  const filterConfig = useMemo(() => staticFilters.map((filter) => {
+    if (filter.name === 'category') {
+      return { ...filter, options: ['Все', ...categories.map((category) => category.name)] }
+    }
+    if (filter.name === 'rate' && metrics.rate_grid_pct.length > 0) {
+      return { ...filter, options: ['Все', ...metrics.rate_grid_pct.map((rate) => `${rate}%`)] }
+    }
+    return filter
+  }), [categories, metrics.rate_grid_pct])
+
+  const metricCards = [
+    { label: 'Клиенты', value: (filteredClientTotal ?? metrics.clients_total) ? (filteredClientTotal ?? metrics.clients_total).toLocaleString('ru-RU') : '—' },
+    { label: 'Категории', value: metrics.categories_total ? String(metrics.categories_total) : '—' },
+    { label: 'Бюджет', value: metrics.budget_share_pct ? `${String(metrics.budget_share_pct).replace('.', ',')}% базы` : '—' },
+    { label: 'На клиента', value: metrics.max_categories_per_client_month ? `до ${metrics.max_categories_per_client_month} категорий` : '—' },
+  ]
 
   function updateFilter(name: FilterName, value: string) {
     setValues((current) => ({ ...current, [name]: value }))
@@ -77,8 +180,10 @@ export function OverviewPage() {
           </div>
         </header>
 
-        <section className="metrics-grid" aria-label="Основные показатели">
-          {metrics.map((metric) => (
+        {error && <div className="api-message api-message--error" role="alert">{error}</div>}
+
+        <section className="metrics-grid" aria-label="Основные показатели" aria-busy={isLoading}>
+          {isLoading ? Array.from({ length: 4 }, (_, index) => <article className="metric-card metric-card--loading" key={index}><span /></article>) : metricCards.map((metric) => (
             <article className="metric-card" key={metric.label}>
               <div><p>{metric.label}</p><strong>{metric.value}</strong></div>
             </article>
@@ -88,15 +193,23 @@ export function OverviewPage() {
         <section className="filters-section" aria-label="Фильтры обзора">
           <div className="filters">
             <span className="filters-title">Фильтры</span>
-            {filters.map((filter) => (
+            {filterConfig.map((filter) => (
               <label className="filter" key={filter.name}>
                 <span>{filter.label}:</span>
-                <FilterSelect value={values[filter.name]} options={filter.options} onChange={(value) => updateFilter(filter.name, value)} />
+                {filter.name === 'category' ? (
+                  <button className="filter-select__trigger filter-select__trigger--modal" type="button" onClick={() => setIsCategoryModalOpen(true)}>
+                    <span>{values.category}</span>
+                    <span className="filter-select__arrow" aria-hidden="true">⌄</span>
+                  </button>
+                ) : (
+                  <FilterSelect value={values[filter.name]} options={filter.options} onChange={(value) => updateFilter(filter.name, value)} />
+                )}
               </label>
             ))}
           </div>
         </section>
       </main>
+      {isCategoryModalOpen && <CategoryModal value={values.category} categories={categories} onChange={(value) => updateFilter('category', value)} onClose={() => setIsCategoryModalOpen(false)} />}
     </div>
   )
 }
