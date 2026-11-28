@@ -59,6 +59,34 @@ def get_categories() -> list[dict]:
 
 
 @cache
+def get_overview_metrics() -> dict:
+    """Return source-backed metrics for the dashboard overview cards."""
+    users = pd.read_csv(SHARED_DIR / "users.csv", sep=None, engine="python")
+    categories = pd.read_csv(SHARED_DIR / "categories.csv", sep=None, engine="python")
+    effects = pd.read_csv(SHARED_DIR / "effects_overall.csv", sep=None, engine="python")
+    rules = _offer_data()[1]
+
+    preparation_report_path = REPO_ROOT / "data" / "processed" / "preparation_report.json"
+    preparation_report = {}
+    if preparation_report_path.exists():
+        preparation_report = json.loads(preparation_report_path.read_text(encoding="utf-8"))
+
+    eligible_count = int(categories["eligible"].eq(1).sum()) if "eligible" in categories else None
+    budget_share = float(rules["budget_share_of_organic_spend"])
+
+    return {
+        "clients_total": int(len(users)),
+        "categories_total": int(len(categories)),
+        "eligible_categories_total": eligible_count,
+        "effects_scenarios_total": int(len(effects)),
+        "budget_share_pct": budget_share * 100,
+        "budget_limit_rub": preparation_report.get("checker_budget_rub"),
+        "max_categories_per_client_month": int(rules["max_categories_per_client_month"]),
+        "rate_grid_pct": rules["rate_grid_pct"],
+    }
+
+
+@cache
 def _forecast_table():
     categories, rules = _offer_data()
     eligible = categories.loc[categories["eligible"].eq(1), ["m_c", "r_max_pct"]]

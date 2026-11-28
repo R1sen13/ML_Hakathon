@@ -1,30 +1,5 @@
-from fastapi import FastAPI
-from fastapi.middleware.cors import CORSMiddleware
+"""Compatibility entrypoint for ``uvicorn main:app``."""
 
-app = FastAPI(title="ML Dashboard API")
+from app.main import app
 
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["http://localhost:5173"],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
-
-
-@app.get("/")
-def root():
-    return {"message": "API is running"}
-
-
-@app.get("/health")
-def health():
-    return {"status": "ok"}
-
-
-@app.post("/predict")
-def predict(data: dict):
-    return {
-        "result": "Тестовое предсказание",
-        "input": data,
-    }
+__all__ = ["app"]
