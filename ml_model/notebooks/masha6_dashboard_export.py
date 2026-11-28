@@ -13,10 +13,10 @@ DATA_DIR = BASE_DIR / "shared"
 DASH_DIR = DATA_DIR / "dash_data"
 DASH_DIR.mkdir(exist_ok=True)
 
-agg = pd.read_csv(DATA_DIR / "agg.csv", sep=";")
-base24 = pd.read_csv(DATA_DIR / "base2024.csv", sep=";")
-offers = pd.read_csv(DATA_DIR / "offers_log.csv", sep=";")
-users = pd.read_csv(DATA_DIR / "users.csv", sep=";")
+PROCESSED_DIR = BASE_DIR.parent / "data" / "processed"
+agg = pd.read_parquet(PROCESSED_DIR / "agg.parquet")
+cells = pd.read_pickle(PROCESSED_DIR / "cells.pkl")
+users = pd.read_parquet(PROCESSED_DIR / "user_features.parquet")
 cats = pd.read_csv(DATA_DIR / "categories.csv", sep=";")
 
 # =========================================================
@@ -66,33 +66,20 @@ g1.to_json(DASH_DIR / "chart_monthly_spend.json", orient="records", force_ascii=
 
 # График 2: Топ-10 категорий (x: название, y_spend: оборот, y_count: число покупок)
 g2 = (
-    agg24.groupby("category_id", as_index=False)[["spend", "n_tx"]].sum()
+    agg24.groupby("category_id", as_index=False)[["spend", "n_purchase"]].sum()
     .merge(cats[["category_id", "name", "eligible"]], on="category_id", how="left")
     .sort_values("spend", ascending=False).head(10)
-    .rename(columns={"name": "x", "spend": "y_spend", "n_tx": "y_count"})
+    .rename(columns={"name": "x", "spend": "y_spend", "n_purchase": "y_count"})
 )
 g2.to_json(DASH_DIR / "chart_spend_by_category.json", orient="records", force_ascii=False, indent=2)
 
 # График 3: Прибыль по категориям и ставкам ДЛЯ КАЖДОГО КЛАССА ПОВЕДЕНИЯ
 eligible_cats = cats[cats["eligible"] == 1][["category_id", "name", "m_c", "r_max_pct"]]
-months_25 = sorted(offers["month"].unique())
-
-grid25 = pd.MultiIndex.from_product(
-    [users["user_id"].unique(), months_25, eligible_cats["category_id"].tolist()],
-    names=["user_id", "month", "category_id"]
-).to_frame(index=False)
-
 df25 = (
-    grid25
-    .merge(agg[agg["month"].isin(months_25)][["user_id", "month", "category_id", "spend"]], on=["user_id", "month", "category_id"], how="left")
-    .merge(base24[["user_id", "category_id", "s0"]], on=["user_id", "category_id"], how="left")
-    .merge(offers[["user_id", "month", "category_id", "rate_pct"]], on=["user_id", "month", "category_id"], how="left")
-    .merge(u_stats[["user_id", "behavior_class"]], on="user_id", how="left")
+    cells.loc[cells["category_id"].isin(eligible_cats["category_id"])]
+    .merge(u_stats[["user_id", "behavior_class"]], on="user_id", validate="many_to_one")
+    .rename(columns={"delta": "diff"})
 )
-df25["spend"] = df25["spend"].fillna(0.0)
-df25["s0"] = df25["s0"].fillna(0.0)
-df25["rate_pct"] = df25["rate_pct"].fillna(0).astype(int)
-df25["diff"] = df25["spend"] - df25["s0"]
 
 ctrl = df25[df25["rate_pct"] == 0].groupby(["behavior_class", "category_id"], as_index=False)["diff"].mean().rename(columns={"diff": "ctrl_diff"})
 trt = (
@@ -125,18 +112,16 @@ g4.to_json(DASH_DIR / "chart_behavior_classes.json", orient="records", force_asc
 
 # График 5: Точки ROC-кривой (x: fpr, y: tpr)
 ml_df = (
-    offers
-    .merge(agg[["user_id", "month", "category_id", "spend"]], on=["user_id", "month", "category_id"], how="left")
-    .merge(base24[["user_id", "category_id", "s0"]], on=["user_id", "category_id"], how="left")
+    cells.loc[cells["rate_pct"].gt(0)]
     .merge(cats[["category_id", "m_c"]], on="category_id", how="left")
-    .merge(users[["user_id", "age_at_window_end", "income_rub_year", "num_cards", "credit_score", "segment"]], on="user_id", how="left")
+    .merge(users[["user_id", "age_2024", "income_rub_year", "num_cards", "credit_score", "segment"]], on="user_id", how="left")
     .merge(u_stats[["user_id", "behavior_class", "cv_spend"]], on="user_id", how="left")
 )
 ml_df["spend"] = ml_df["spend"].fillna(0.0)
 ml_df["s0"] = ml_df["s0"].fillna(0.0)
 ml_df["target"] = (ml_df["spend"] > ml_df["s0"]).astype(int)
 ml_df = pd.get_dummies(ml_df, columns=["segment", "behavior_class"], drop_first=True)
-fcols = ["rate_pct", "s0", "m_c", "age_at_window_end", "income_rub_year", "num_cards", "credit_score", "cv_spend"] + [
+fcols = ["rate_pct", "s0", "m_c", "age_2024", "income_rub_year", "num_cards", "credit_score", "cv_spend"] + [
     c for c in ml_df.columns if c.startswith(("segment_", "behavior_class_"))
 ]
 X = ml_df[fcols].fillna(0)

@@ -15,7 +15,11 @@ SHRINKAGE_STRENGTH = 100
 def main():
     cells = pd.read_pickle("data/processed/cells.pkl")
     segments = pd.read_csv("ml_model/segments.csv", sep=";")
-    cells = cells.merge(segments, on="user_id", validate="many_to_one")
+    if "segment_id" in cells.columns:
+        cells = cells.drop(columns="segment_id")
+    cells = cells.merge(segments, on="user_id", how="left", validate="many_to_one")
+    if cells["segment_id"].isna().any():
+        raise ValueError("Some campaign clients have no segment assignment.")
     cells["delta"] = cells["spend"] - cells["s0"]
 
     train = cells.loc[cells["month"] <= TRAIN_LAST_MONTH]
